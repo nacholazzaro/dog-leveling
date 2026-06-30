@@ -18,11 +18,6 @@
           "cameraPermission": "Dog Leveling necesita la cámara para grabar sesiones de entrenamiento."
         }
       ]
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "local-personal-mvp"
-      }
-    }
+    ]
   }
 }
