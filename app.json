@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Dog Leveling",
+    "slug": "dog-leveling",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"],
+    "android": {
+      "package": "com.nacho.dogleveling",
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO"]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dog Leveling necesita acceder a fotos para guardar la imagen de tu perro.",
+          "cameraPermission": "Dog Leveling necesita la cámara para grabar sesiones de entrenamiento."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "local-personal-mvp"
+      }
+    }
+  }
+}

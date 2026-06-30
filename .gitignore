@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+.expo-shared/
+.expo-export-check/
+dist/
+web-build/
+
+# Local environment files
+.env
+.env.*
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
