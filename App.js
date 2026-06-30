@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -15,6 +15,7 @@ import {
   View
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Audio } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
 
 import { AGE_GROUPS, REPETITIONS_PER_SESSION, SIZE_OPTIONS, starLabels, trainingWorlds } from './src/data/trainingPlan';
@@ -42,6 +43,21 @@ const defaultState = {
   darkMode: false,
   selectedMarker: 'clicker',
 };
+
+function getMarkerLabel(appState) {
+  const marker = appState.dog?.marker || appState.selectedMarker;
+  if (!marker || marker === 'clicker') return 'Clicker de la app';
+  return marker;
+}
+
+function isAppClickerMarker(marker) {
+  return marker === 'Clicker de la app' || marker === 'clicker';
+}
+
+function getVerbalMarkerCue(marker) {
+  if (!marker || !marker.startsWith('Palabra')) return null;
+  return marker.toLowerCase().includes('ok') ? 'OK' : 'SI';
+}
 
 export default function App() {
   const [appState, setAppState] = useState(defaultState);
@@ -539,14 +555,58 @@ function LessonScreen({ theme, appState, world, lesson, setRoute }) {
 function TrainingSessionScreen({ theme, appState, world, lesson, addSession, updateSessionVideo, setRoute }) {
   const [ratings, setRatings] = useState([]);
   const [savedSession, setSavedSession] = useState(null);
+  const markerSoundRef = useRef(null);
   const currentRep = ratings.length + 1;
   const completed = ratings.length >= REPETITIONS_PER_SESSION;
   const score = scoreFromRatings(ratings);
   const avgStars = starsAverage(ratings);
+  const markerLabel = getMarkerLabel(appState);
+  const usesAppClicker = isAppClickerMarker(markerLabel);
+  const verbalMarkerCue = getVerbalMarkerCue(markerLabel);
 
-  function clickMarker() {
-    Vibration.vibrate(55);
-    Alert.alert('CLICK!', `Marcador usado: ${appState.dog.marker || appState.selectedMarker || 'clicker'}`);
+  useEffect(() => {
+    let isMounted = true;
+
+    async function prepareMarkerSound() {
+      if (!usesAppClicker) return;
+      try {
+        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+        const { sound } = await Audio.Sound.createAsync(
+          require('./assets/click.wav'),
+          { shouldPlay: false, volume: 1.0 }
+        );
+        if (!isMounted) {
+          await sound.unloadAsync();
+          return;
+        }
+        markerSoundRef.current = sound;
+      } catch (error) {
+        markerSoundRef.current = null;
+      }
+    }
+
+    prepareMarkerSound();
+
+    return () => {
+      isMounted = false;
+      const sound = markerSoundRef.current;
+      markerSoundRef.current = null;
+      if (sound) {
+        sound.unloadAsync().catch(() => null);
+      }
+    };
+  }, [usesAppClicker]);
+
+  async function clickMarker() {
+    if (!usesAppClicker) return;
+    Vibration.vibrate(12);
+    try {
+      if (markerSoundRef.current) {
+        await markerSoundRef.current.replayAsync();
+      }
+    } catch (error) {
+      // If audio fails on a device, keep tactile feedback instead of interrupting training.
+    }
   }
 
   function rate(star) {
@@ -611,13 +671,30 @@ function TrainingSessionScreen({ theme, appState, world, lesson, addSession, upd
             <Text style={[styles.cardTitle, { color: theme.text }]}>Objetivo actual</Text>
             <Text style={[styles.body, { color: theme.muted }]}>{lesson.goal}</Text>
             <Text style={[styles.helperText, { color: theme.muted }]}>Después de cada intento, tocá de 1 a 5 estrellas.</Text>
+            <Text style={[styles.helperText, { color: theme.muted }]}>Marcador activo: {markerLabel}</Text>
             <ProgressBar theme={theme} value={Math.round((ratings.length / REPETITIONS_PER_SESSION) * 100)} color={world.color} tall />
           </View>
 
-          <Pressable onPress={clickMarker} style={[styles.clickerButton, { backgroundColor: theme.primary2 }]}> 
-            <Text style={styles.clickerText}>CLICK!</Text>
-            <Text style={styles.clickerSub}>marcar conducta</Text>
-          </Pressable>
+          {usesAppClicker ? (
+            <>
+              <Pressable onPress={clickMarker} style={[styles.clickerButton, { backgroundColor: theme.primary2 }]}>
+                <Text style={styles.clickerText}>CLICK!</Text>
+                <Text style={styles.clickerSub}>sonido corto y siempre igual</Text>
+              </Pressable>
+              <Text style={[styles.helperText, { color: theme.muted, textAlign: 'center', marginBottom: 14 }]}>
+                Tocalo justo en el instante en que pasa la conducta correcta.
+              </Text>
+            </>
+          ) : (
+            <View style={[styles.card, { backgroundColor: theme.card2, borderColor: theme.border }]}>
+              <Text style={[styles.cardTitle, { color: theme.text }]}>Marcador elegido</Text>
+              <Text style={[styles.body, { color: theme.muted }]}>
+                {verbalMarkerCue
+                  ? `En esta sesion no tiene que sonar el celular: el marcador es "${verbalMarkerCue}" dicho por vos, siempre con el mismo tono y timing.`
+                  : 'En esta sesion no hace falta tocar el telefono para marcar: usa tu clicker real y mantenelo siempre igual.'}
+              </Text>
+            </View>
+          )}
 
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
             <Text style={[styles.cardTitle, { color: theme.text }]}>¿Cómo salió la repetición?</Text>
