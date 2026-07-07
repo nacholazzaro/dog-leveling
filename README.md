@@ -59,6 +59,34 @@ eas build -p android --profile preview
 
 También se puede migrar a Android nativo/Kotlin si después querés algo más “pro” o publicar formalmente.
 
+## Cómo usarla sin depender de tu PC
+
+Hoy la app corre en modo desarrollo con Expo Go, por eso necesita que la PC esté prendida y sirviendo el bundle.
+
+Para que funcione sola en el teléfono, hay que generar una app Android instalable:
+
+```bash
+npm install -g eas-cli
+eas login
+npm run build:android:preview
+```
+
+Eso genera un APK instalable. Una vez instalado, la app abre y funciona sin tu PC.
+
+Notas importantes:
+
+- El progreso se guarda localmente en el celular con `AsyncStorage`.
+- Sin backend, cada celular tiene sus propios datos.
+- Si querés sincronización, backup en la nube, login o revisión de videos con IA, ahí sí hace falta agregar un backend y hostearlo aparte.
+
+Si más adelante querés publicarla en Play Store:
+
+```bash
+npm run build:android:production
+```
+
+Ese perfil está pensado para build de producción.
+
 ## Próximas fases recomendadas
 
 1. Cargar todos los mundos del PDF completo.
