@@ -4,16 +4,26 @@
     "slug": "dog-leveling",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "backgroundColor": "#FFF7ED",
       "resizeMode": "contain"
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#FFF7ED",
+      "barStyle": "dark-content",
+      "translucent": false
     },
     "assetBundlePatterns": [
       "**/*"
     ],
     "android": {
       "package": "com.nacho.dogleveling",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#087A80"
+      },
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_MEDIA_IMAGES",

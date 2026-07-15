@@ -201,7 +201,11 @@ export default function App() {
 function Shell({ children, theme }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}> 
-      <StatusBar barStyle={theme.darkMode ? 'light-content' : 'dark-content'} />
+      <StatusBar
+        barStyle={theme.darkMode ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.bg}
+        translucent={false}
+      />
       {children}
     </SafeAreaView>
   );
