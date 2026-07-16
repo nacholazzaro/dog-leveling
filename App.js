@@ -34,6 +34,24 @@ import {
 } from './src/utils/scoring';
 
 const STORAGE_KEY = 'dog-leveling-state-v1';
+const LESSON_IMAGES = {
+  'w1-kit': require('./assets/lesson-w1-kit.png'),
+  'w1-clicker-load': require('./assets/lesson-w1-clicker-load.png'),
+  'w1-attention-1': require('./assets/lesson-w1-attention-1.png'),
+  'w1-attention-2': require('./assets/lesson-w1-attention-2.png'),
+  'w1-attention-3': require('./assets/lesson-w1-attention-3.png'),
+  'w1-attention-4-6': require('./assets/lesson-w1-attention-4-6.png'),
+  'w1-attention-7': require('./assets/lesson-w1-attention-7.png'),
+  'w1-boss-focus': require('./assets/lesson-w1-boss-focus.png'),
+  'w2-sit-1': require('./assets/lesson-w2-sit-1.png'),
+  'w2-down-1': require('./assets/lesson-w2-down-1.png'),
+};
+const WORLD_IMAGES = {
+  'world-1': require('./assets/world-1-cover.png'),
+  'world-2': require('./assets/world-2-cover.png'),
+  'world-3': require('./assets/world-3-cover.png'),
+  'world-4': require('./assets/world-4-cover.png'),
+};
 const MOTIVATION_OPTIONS = ['Comida', 'Juego', 'Pelota', 'Elogios'];
 const MARKER_OPTIONS = ['Clicker real', 'Clicker de la app', 'Palabra “sí”', 'Palabra “ok”'];
 
@@ -394,6 +412,9 @@ function HomeScreen({ theme, appState, setRoute, toggleDarkMode }) {
   const streak = getCurrentStreak(sessions);
   const trainingDays = getTrainingDays(sessions);
   const nextLesson = findNextLesson(sessions);
+  const totalXp = sessions.reduce((sum, session) => sum + Math.max(10, Math.round(session.score || 0)), 0);
+  const level = Math.floor(totalXp / 500) + 1;
+  const levelXp = totalXp % 500;
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -425,6 +446,18 @@ function HomeScreen({ theme, appState, setRoute, toggleDarkMode }) {
         </View>
       </View>
 
+      <View style={[styles.levelCard, { backgroundColor: theme.primary }]}> 
+        <View style={styles.levelTopRow}>
+          <View>
+            <Text style={styles.levelEyebrow}>NIVEL DE AVENTURA</Text>
+            <Text style={styles.levelTitle}>Nivel {level} · {getRankName(level)}</Text>
+          </View>
+          <View style={styles.xpPill}><Text style={styles.xpPillText}>{totalXp} XP</Text></View>
+        </View>
+        <ProgressBar theme={theme} value={(levelXp / 500) * 100} color="#FDE68A" tall />
+        <Text style={styles.levelCaption}>{500 - levelXp} XP para el próximo nivel · recompensa: insignia nueva</Text>
+      </View>
+
       <View style={[styles.card, { backgroundColor: theme.card2, borderColor: theme.border }]}> 
         <Text style={[styles.cardTitle, { color: theme.text }]}>Misiones diarias 🎯</Text>
         <Mission theme={theme} done={sessions.some((session) => session.ratings?.length === REPETITIONS_PER_SESSION)}>Hacé 1 sesión corta de 10 repeticiones</Mission>
@@ -451,7 +484,8 @@ function HomeScreen({ theme, appState, setRoute, toggleDarkMode }) {
             style={[styles.worldCard, { backgroundColor: theme.card, borderColor: unlocked ? world.color : theme.border, opacity: unlocked ? 1 : 0.6 }]}
           >
             <View style={[styles.worldBadge, { backgroundColor: unlocked ? world.color : theme.muted }]}> 
-              <Text style={styles.worldBadgeText}>{world.emoji}</Text>
+              <Image source={WORLD_IMAGES[world.id]} style={styles.worldBadgeImage} />
+              {!unlocked && <View style={styles.worldBadgeLocked}><Text style={styles.worldBadgeText}>🔒</Text></View>}
             </View>
             <View style={styles.flex}>
               <Text style={[styles.cardTitle, { color: theme.text }]}>{world.title}</Text>
@@ -459,7 +493,10 @@ function HomeScreen({ theme, appState, setRoute, toggleDarkMode }) {
               <Text style={[styles.smallCaps, { color: world.color }]}>{world.animeRank}</Text>
               <ProgressBar theme={theme} value={score} color={world.color} />
             </View>
-            <Text style={[styles.lockText, { color: theme.muted }]}>{unlocked ? `${score}%` : '🔒'}</Text>
+            <View style={styles.worldStatus}>
+              <Text style={[styles.lockText, { color: score >= PASSING_SCORE ? theme.success : theme.muted }]}>{score >= PASSING_SCORE && world.lessons.length ? '✓' : unlocked ? `${score}%` : '🔒'}</Text>
+              <Text style={[styles.statusLabel, { color: theme.muted }]}>{score >= PASSING_SCORE && world.lessons.length ? 'SUPERADO' : unlocked ? 'DISPONIBLE' : 'BLOQUEADO'}</Text>
+            </View>
           </Pressable>
         );
       })}
@@ -479,6 +516,7 @@ function WorldScreen({ theme, appState, worldIndex, setRoute }) {
     <ScrollView contentContainerStyle={styles.scrollContent}>
       <TopBack theme={theme} onPress={() => setRoute({ name: 'home' })} title="Mapa" />
       <View style={[styles.arcHeader, { backgroundColor: world.color }]}> 
+        <Image source={WORLD_IMAGES[world.id]} style={styles.worldCoverImage} />
         <Text style={styles.arcEmoji}>{world.emoji}</Text>
         <Text style={styles.arcTitle}>{world.title}</Text>
         <Text style={styles.arcSubtitle}>{world.subtitle}</Text>
@@ -537,6 +575,8 @@ function LessonScreen({ theme, appState, world, lesson, setRoute }) {
         <ProgressBar theme={theme} value={best} color={world.color} />
         <Text style={[styles.helperText, { color: theme.muted }]}>Mejor score: {best}%</Text>
       </View>
+
+      <LessonVisual theme={theme} world={world} lesson={lesson} />
 
       <InfoBlock theme={theme} title="Lugar y preparación" emoji="🏠" items={[lesson.setup]} />
       <InfoBlock theme={theme} title="Equipo" emoji="🎒" items={lesson.equipment} />
@@ -872,6 +912,40 @@ function findNextLesson(sessions) {
   return null;
 }
 
+function getRankName(level) {
+  if (level >= 10) return 'Leyenda canina';
+  if (level >= 7) return 'Maestro del vínculo';
+  if (level >= 4) return 'Entrenador avanzado';
+  return 'Aprendiz perruno';
+}
+
+function LessonVisual({ theme, world, lesson }) {
+  const visualHints = {
+    'w1-kit': 'Prepará todo antes de empezar: premios chicos, marcador, agua y un lugar tranquilo.',
+    'w1-clicker-load': 'Marcá una sola vez y entregá el premio inmediatamente, sin pedir ninguna conducta.',
+    'w1-attention-1': 'Extendé el brazo y esperá que deje de mirar la comida; no lo ayudes moviendo la mano.',
+    'w1-attention-2': 'Ahora el criterio es mirar tu cara, aunque todavía no llegue a tus ojos.',
+    'w1-attention-3': 'Capturá ese instante breve de contacto visual y marcá justo en ese momento.',
+    'w1-attention-4-6': 'La mano baja al costado, pero la mirada del perro sigue arriba, conectada con vos.',
+    'w1-attention-7': 'Decí la señal una sola vez antes de la mirada; después marcá y premiá.',
+    'w1-boss-focus': 'Usá una distracción leve y distante. El objetivo es que pueda volver a elegirte.',
+    'w2-sit-1': 'Mové el premio arriba y apenas hacia atrás para que se siente de forma natural.',
+    'w2-down-1': 'Llevá el premio al piso y luego hacia adelante, sin empujar ni forzar el cuerpo.',
+  };
+  return (
+    <View style={[styles.visualCard, { backgroundColor: theme.card, borderColor: world.color }]}> 
+      <View style={styles.visualHeader}>
+        <View style={[styles.visualIcon, { backgroundColor: world.color }]}><Text style={styles.visualIconText}>▶</Text></View>
+        <View style={styles.flex}>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Guía visual</Text>
+          <Text style={[styles.body, { color: theme.muted }]}>{visualHints[lesson.id]}</Text>
+        </View>
+      </View>
+      <Image source={LESSON_IMAGES[lesson.id]} style={styles.lessonGuideImage} resizeMode="cover" />
+    </View>
+  );
+}
+
 function LabeledInput({ theme, label, value, onChangeText, placeholder, multiline }) {
   return (
     <View style={styles.inputGroup}>
@@ -1008,6 +1082,13 @@ const styles = StyleSheet.create({
   secondaryButtonText: { fontWeight: '900', fontSize: 15 },
   buttonRow: { flexDirection: 'row', gap: 10 },
   profileHero: { flexDirection: 'row', gap: 14, borderWidth: 1, borderRadius: 26, padding: 14, marginBottom: 14, alignItems: 'center' },
+  levelCard: { borderRadius: 26, padding: 18, marginBottom: 14, shadowColor: '#6D28D9', shadowOpacity: 0.25, shadowRadius: 14, elevation: 5 },
+  levelTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  levelEyebrow: { color: '#EDE9FE', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
+  levelTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', marginTop: 3 },
+  levelCaption: { color: '#EDE9FE', fontSize: 12, fontWeight: '700', marginTop: 9 },
+  xpPill: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  xpPillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   profileImage: { width: 86, height: 86, borderRadius: 24 },
   profileImageFallback: { width: 86, height: 86, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   statRowMini: { flexDirection: 'row', gap: 8, marginTop: 10 },
@@ -1020,10 +1101,15 @@ const styles = StyleSheet.create({
   worldCard: { flexDirection: 'row', gap: 14, borderWidth: 2, borderRadius: 26, padding: 14, alignItems: 'center', marginBottom: 12 },
   worldBadge: { width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   worldBadgeText: { fontSize: 24 },
+  worldBadgeImage: { width: '100%', height: '100%', borderRadius: 18 },
+  worldBadgeLocked: { ...StyleSheet.absoluteFillObject, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,23,42,0.58)' },
   lockText: { fontWeight: '900', fontSize: 16 },
+  worldStatus: { minWidth: 66, alignItems: 'center' },
+  statusLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 0.5, marginTop: 4 },
   progressOuter: { width: '100%', borderRadius: 999, overflow: 'hidden', marginTop: 10 },
   progressInner: { height: '100%', borderRadius: 999 },
   arcHeader: { borderRadius: 28, padding: 22, marginBottom: 14, alignItems: 'center' },
+  worldCoverImage: { width: '100%', height: 170, borderRadius: 20, marginBottom: 14 },
   arcEmoji: { fontSize: 42, marginBottom: 4 },
   arcTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: '900', textAlign: 'center' },
   arcSubtitle: { color: '#F8FAFC', fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 4 },
@@ -1034,6 +1120,11 @@ const styles = StyleSheet.create({
   backButton: { borderWidth: 1, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 14 },
   backButtonText: { fontWeight: '900' },
   listRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  visualCard: { borderWidth: 2, borderRadius: 24, padding: 12, marginBottom: 14, overflow: 'hidden' },
+  visualHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 4, marginBottom: 10 },
+  visualIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  visualIconText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  lessonGuideImage: { width: '100%', height: 190, borderRadius: 16, backgroundColor: '#FFF7ED' },
   sessionHero: { borderRadius: 28, padding: 22, marginBottom: 14, alignItems: 'center' },
   clickerButton: { height: 150, borderRadius: 80, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   clickerText: { color: '#FFFFFF', fontWeight: '900', fontSize: 42, letterSpacing: 2 },
