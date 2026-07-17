@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Dimensions,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -52,6 +54,20 @@ const WORLD_IMAGES = {
   'world-3': require('./assets/world-3-cover.png'),
   'world-4': require('./assets/world-4-cover.png'),
 };
+const LESSON_SEQUENCES = {
+  'w1-kit': require('./assets/sequence-w1-kit.png'),
+  'w1-clicker-load': require('./assets/sequence-w1-clicker-load.png'),
+  'w1-attention-1': require('./assets/sequence-w1-attention-1.png'),
+  'w1-attention-2': require('./assets/sequence-w1-attention-2.png'),
+  'w1-attention-3': require('./assets/sequence-w1-attention-3.png'),
+  'w1-attention-4-6': require('./assets/sequence-w1-attention-4-6.png'),
+  'w1-attention-7': require('./assets/sequence-w1-attention-7.png'),
+  'w1-boss-focus': require('./assets/sequence-w1-boss-focus.png'),
+  'w2-sit-1': require('./assets/sequence-w2-sit-1.png'),
+  'w2-down-1': require('./assets/sequence-w2-down-1.png'),
+};
+const GUIDE_PANEL_WIDTH = Dimensions.get('window').width - 48;
+const GUIDE_PANEL_HEIGHT = Math.min(Dimensions.get('window').height * 0.58, GUIDE_PANEL_WIDTH * 2.15);
 const MOTIVATION_OPTIONS = ['Comida', 'Juego', 'Pelota', 'Elogios'];
 const MARKER_OPTIONS = ['Clicker real', 'Clicker de la app', 'Palabra “sí”', 'Palabra “ok”'];
 
@@ -920,6 +936,8 @@ function getRankName(level) {
 }
 
 function LessonVisual({ theme, world, lesson }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [visualStep, setVisualStep] = useState(0);
   const visualHints = {
     'w1-kit': 'Prepará todo antes de empezar: premios chicos, marcador, agua y un lugar tranquilo.',
     'w1-clicker-load': 'Marcá una sola vez y entregá el premio inmediatamente, sin pedir ninguna conducta.',
@@ -932,17 +950,73 @@ function LessonVisual({ theme, world, lesson }) {
     'w2-sit-1': 'Mové el premio arriba y apenas hacia atrás para que se siente de forma natural.',
     'w2-down-1': 'Llevá el premio al piso y luego hacia adelante, sin empujar ni forzar el cuerpo.',
   };
+  function openGuide() {
+    setVisualStep(0);
+    setIsOpen(true);
+  }
+
   return (
-    <View style={[styles.visualCard, { backgroundColor: theme.card, borderColor: world.color }]}> 
+    <>
+    <Pressable onPress={openGuide} style={[styles.visualCard, { backgroundColor: theme.card, borderColor: world.color }]}> 
       <View style={styles.visualHeader}>
         <View style={[styles.visualIcon, { backgroundColor: world.color }]}><Text style={styles.visualIconText}>▶</Text></View>
         <View style={styles.flex}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Guía visual</Text>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Guía visual · 4 pasos</Text>
           <Text style={[styles.body, { color: theme.muted }]}>{visualHints[lesson.id]}</Text>
         </View>
       </View>
-      <Image source={LESSON_IMAGES[lesson.id]} style={styles.lessonGuideImage} resizeMode="cover" />
-    </View>
+      <View>
+        <Image source={LESSON_IMAGES[lesson.id]} style={styles.lessonGuideImage} resizeMode="cover" />
+        <View style={[styles.openGuidePill, { backgroundColor: world.color }]}><Text style={styles.openGuideText}>TOCÁ PARA ABRIR</Text></View>
+      </View>
+    </Pressable>
+
+    <Modal visible={isOpen} animationType="slide" onRequestClose={() => setIsOpen(false)} statusBarTranslucent>
+      <SafeAreaView style={[styles.guideModal, { backgroundColor: theme.bg }]}> 
+        <View style={styles.guideModalHeader}>
+          <View style={styles.flex}>
+            <Text style={[styles.kicker, { color: world.color }]}>TUTORIAL VISUAL</Text>
+            <Text style={[styles.cardTitle, { color: theme.text }]}>{lesson.shortTitle}</Text>
+          </View>
+          <Pressable onPress={() => setIsOpen(false)} style={[styles.guideCloseButton, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.guideCloseText, { color: theme.text }]}>×</Text>
+          </Pressable>
+        </View>
+
+        <View style={[styles.guideFrame, { width: GUIDE_PANEL_WIDTH, height: GUIDE_PANEL_HEIGHT, borderColor: world.color }]}> 
+          <Image
+            source={LESSON_SEQUENCES[lesson.id]}
+            resizeMode="stretch"
+            style={{ position: 'absolute', width: GUIDE_PANEL_WIDTH * 4, height: GUIDE_PANEL_HEIGHT, left: -visualStep * GUIDE_PANEL_WIDTH, top: 0 }}
+          />
+          <View style={[styles.guideStepBadge, { backgroundColor: world.color }]}><Text style={styles.guideStepBadgeText}>{visualStep + 1} / 4</Text></View>
+        </View>
+
+        <View style={[styles.guideExplanation, { backgroundColor: theme.card, borderColor: theme.border }]}> 
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Paso {visualStep + 1}</Text>
+          <Text style={[styles.body, { color: theme.muted }]}>{lesson.steps[Math.min(visualStep, lesson.steps.length - 1)]}</Text>
+          <View style={styles.guideDots}>
+            {[0, 1, 2, 3].map((item) => <View key={item} style={[styles.guideDot, { backgroundColor: item === visualStep ? world.color : theme.border }]} />)}
+          </View>
+        </View>
+
+        <View style={styles.guideNav}>
+          <Pressable disabled={visualStep === 0} onPress={() => setVisualStep((step) => step - 1)} style={[styles.guideNavButton, { backgroundColor: theme.card, borderColor: theme.border, opacity: visualStep === 0 ? 0.4 : 1 }]}>
+            <Text style={[styles.guideNavText, { color: theme.text }]}>← Anterior</Text>
+          </Pressable>
+          {visualStep < 3 ? (
+            <Pressable onPress={() => setVisualStep((step) => step + 1)} style={[styles.guideNavButton, { backgroundColor: world.color, borderColor: world.color }]}>
+              <Text style={[styles.guideNavText, { color: '#FFFFFF' }]}>Siguiente →</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => setIsOpen(false)} style={[styles.guideNavButton, { backgroundColor: theme.success, borderColor: theme.success }]}>
+              <Text style={[styles.guideNavText, { color: '#FFFFFF' }]}>¡Entendido! ✓</Text>
+            </Pressable>
+          )}
+        </View>
+      </SafeAreaView>
+    </Modal>
+    </>
   );
 }
 
@@ -1125,6 +1199,21 @@ const styles = StyleSheet.create({
   visualIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   visualIconText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
   lessonGuideImage: { width: '100%', height: 190, borderRadius: 16, backgroundColor: '#FFF7ED' },
+  openGuidePill: { position: 'absolute', right: 10, bottom: 10, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  openGuideText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900', letterSpacing: 0.7 },
+  guideModal: { flex: 1, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18 },
+  guideModalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  guideCloseButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  guideCloseText: { fontSize: 30, fontWeight: '500', lineHeight: 32 },
+  guideFrame: { alignSelf: 'center', borderWidth: 3, borderRadius: 24, overflow: 'hidden', backgroundColor: '#FFF7ED' },
+  guideStepBadge: { position: 'absolute', top: 12, right: 12, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 },
+  guideStepBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  guideExplanation: { borderWidth: 1, borderRadius: 20, padding: 14, marginTop: 10 },
+  guideDots: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: 12 },
+  guideDot: { width: 8, height: 8, borderRadius: 4 },
+  guideNav: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  guideNavButton: { flex: 1, minHeight: 48, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  guideNavText: { fontSize: 14, fontWeight: '900' },
   sessionHero: { borderRadius: 28, padding: 22, marginBottom: 14, alignItems: 'center' },
   clickerButton: { height: 150, borderRadius: 80, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   clickerText: { color: '#FFFFFF', fontWeight: '900', fontSize: 42, letterSpacing: 2 },
